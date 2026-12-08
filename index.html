@@ -155,7 +155,17 @@ p{line-height:1.45}
     <h2><span class="n">4</span>Suivi automatique</h2>
     <button class="b go wide" id="goTrack">▶ Lancer le suivi</button>
     <div class="prog"><i id="progBar"></i></div>
+    <button class="b sec wide" id="goManual" style="margin-top:8px">✍ Pointage manuel image par image</button>
     <div class="msg" id="trackMsg"></div>
+    <div class="msg" id="trackWarn"></div>
+    <div id="manBox" style="display:none;margin-top:10px">
+      <div class="msg in on" id="manTxt"></div>
+      <div class="row" style="justify-content:center;margin-top:8px">
+        <button class="b sec sm" id="manPrev">◀ image précédente</button>
+        <button class="b sec sm" id="manSkip">Passer cette image ▶</button>
+        <button class="b go sm" id="manEnd">✔ Terminer</button>
+      </div>
+    </div>
     <div id="corrBox" style="display:none;margin-top:10px">
       <p class="sub" style="margin:0 0 6px">Vérifier image par image :</p>
       <input type="range" id="kSel" min="0" max="0" value="0">
@@ -183,6 +193,7 @@ p{line-height:1.45}
       <div><div class="sub">Vitesse maxi</div><div class="big" id="kW">— <small>°/s</small></div></div>
     </div>
   </div>
+  <div class="msg" id="resWarn" style="margin:0 0 12px"></div>
   <div class="card">
     <h2>Angle θ(t)</h2>
     <canvas class="plot" id="pTheta" height="260"></canvas>
@@ -250,6 +261,7 @@ p{line-height:1.45}
       <li>Place le <b>début</b> juste avant le mouvement et la <b>fin</b> juste après.</li>
       <li>Sur l'image de début, touche l'<b>axe O</b> puis un <b>point P</b> du bras. Indique l'angle connu au début (la consigne de départ).</li>
       <li>Lance le suivi. Vérifie quelques images ; corrige si le repère rouge n'est plus sur le bras.</li>
+      <li>Si le mouvement ne compte que quelques images (vidéo normale) ou si le suivi décroche, utilise le <b>pointage manuel</b> : touche le bras sur chaque image, l'appli passe toute seule à la suivante.</li>
       <li>Dans <b>Résultats</b>, compare la mesure au modèle (onglet <b>Modèle</b>) et exporte le CSV.</li>
     </ol>
   </div>
@@ -394,13 +406,14 @@ function evPt(e){ const r = cv.getBoundingClientRect(); return {x: (e.clientX - 
 function setPt(p){
   if (mode === 'O'){ O = p; frames = []; }
   else if (mode === 'P'){ P = p; frames = []; }
-  else if (mode === 'C' && O && frames[kCur]){ const f = frames[kCur]; f.phi = unwrapNear(Math.atan2(-(p.y - O.y), p.x - O.x) / DEG, f.phi); f.q = 1; f.man = true; compute(); }
+  else if (mode === 'M' && O && frames[man.k]){ const f = frames[man.k]; f.phi = unwrapNear(Math.atan2(-(p.y - O.y), p.x - O.x) / DEG, lastPhiBefore(man.k)); f.q = 1; f.man = true; }
+  else if (mode === 'C' && O && frames[kCur]){ const f = frames[kCur]; f.phi = unwrapNear(Math.atan2(-(p.y - O.y), p.x - O.x) / DEG, f.phi != null ? f.phi : lastPhiBefore(kCur)); f.q = 1; f.man = true; compute(); }
   loupe = p; calTxt(); draw();
 }
 let down = false;
 cv.addEventListener('pointerdown', e => { if (!mode) return; down = true; cv.setPointerCapture(e.pointerId); setPt(evPt(e)); e.preventDefault(); });
 cv.addEventListener('pointermove', e => { if (down && mode) setPt(evPt(e)); });
-const up = () => { if (!down) return; down = false; loupe = null; if (mode === 'O' && O && !P) setMode('P'); else if (mode === 'P' || mode === 'O') setMode(null); draw(); };
+const up = () => { if (!down) return; down = false; loupe = null; if (mode === 'M'){ manNext(); return; } if (mode === 'O' && O && !P) setMode('P'); else if (mode === 'P' || mode === 'O') setMode(null); draw(); };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 function calTxt(){
   const p = q => q ? '(' + Math.round(q.x) + ' ; ' + Math.round(q.y) + ') px' : '—';
@@ -421,7 +434,7 @@ function draw(){
       cx.setLineDash([lw * 3, lw * 3]);
       [0.6, 1].forEach(k => { cx.beginPath(); cx.arc(O.x * s, O.y * s, r * k, 0, 2 * Math.PI); cx.stroke(); });
       cx.setLineDash([]);
-      const f = frames.length ? frameAt(curT) : null;
+      let f = frames.length ? frameAt(curT) : null; if (f && f.phi == null) f = null;
       const ang = f ? f.phi * DEG : Math.atan2(-(P.y - O.y), P.x - O.x);
       cx.strokeStyle = f && f.man ? '#f97316' : '#ef4444'; cx.lineWidth = lw * 1.6;
       cx.beginPath(); cx.moveTo(O.x * s, O.y * s); cx.lineTo(O.x * s + 1.15 * r * Math.cos(ang), O.y * s - 1.15 * r * Math.sin(ang)); cx.stroke();
@@ -439,6 +452,7 @@ function draw(){
     cx.strokeStyle = '#ef4444'; cx.beginPath(); cx.moveTo(cxp - 10, cyp); cx.lineTo(cxp + 10, cyp); cx.moveTo(cxp, cyp - 10); cx.lineTo(cxp, cyp + 10); cx.stroke();
   }
 }
+const valid = () => frames.filter(f => f.phi != null);
 function frameAt(t){ let b = null, d = 1e9; for (const f of frames){ const x = Math.abs(f.tv - t); if (x < d){ d = x; b = f; } } return d < 0.6 / fpsF ? b : null; }
 
 /* ---------- suivi : profil angulaire sur un anneau + corrélation ---------- */
@@ -516,7 +530,7 @@ async function track(fromK){
       dPsi = bp.center - phiStart;
       T0 = templ(p0, bp.center);
       frames = [];
-    } else frames = frames.slice(0, fromK + 1);
+    } else frames = frames.slice(0, fromK + 1).filter(f => f.phi != null);
     let lastMt = frames.length ? frames[frames.length - 1].tv : -1;
     for (let k = frames.length; k < n; k++){
       const mt = await grab(tStart + (k + 0.5) / fpsF);
@@ -542,20 +556,78 @@ async function track(fromK){
   tracking = false; $('#goTrack').disabled = false;
 }
 $('#goTrack').onclick = () => track(0);
-$('#reTrack').onclick = () => { if (frames.length) track(kCur); };
+$('#reTrack').onclick = () => { if (frames.length) track(T0 ? kCur : 0); };
 $('#delPt').onclick = () => { if (frames.length > 3){ frames.splice(kCur, 1); kCur = Math.min(kCur, frames.length - 1); $('#kSel').max = frames.length - 1; $('#kSel').value = kCur; goK(); compute(); } };
-function kTxt(){ const f = frames[kCur]; if (!f) return; const th = thetaOf(f.phi); $('#kTxt').innerHTML = 'image ' + (kCur + 1) + '/' + frames.length + ' · t = ' + fr((f.tv - tStart) / factor * 1000, 1) + ' ms · θ = ' + fr(th, 1) + '° · corr. ' + fr(f.q, 2) + (f.man ? ' · <span style="color:#f97316">corrigé</span>' : ''); }
+function kTxt(){ const f = frames[kCur]; if (!f) return; if (f.phi == null){ $('#kTxt').textContent = 'image ' + (kCur + 1) + '/' + frames.length + ' · non pointée'; return; } const th = thetaOf(f.phi); $('#kTxt').innerHTML = 'image ' + (kCur + 1) + '/' + frames.length + ' · t = ' + fr((f.tv - tStart) / factor * 1000, 1) + ' ms · θ = ' + fr(th, 1) + '° · corr. ' + fr(f.q, 2) + (f.man ? ' · <span style="color:#f97316">corrigé</span>' : ''); }
 async function goK(){ const f = frames[kCur]; if (!f) return; await showAt(f.tv); kTxt(); }
 $('#kSel').oninput = e => { kCur = +e.target.value; goK(); };
 $('#kPrev').onclick = () => { if (kCur > 0){ kCur--; $('#kSel').value = kCur; goK(); } };
 $('#kNext').onclick = () => { if (kCur < frames.length - 1){ kCur++; $('#kSel').value = kCur; goK(); } };
 
+/* ---------- pointage manuel ---------- */
+const man = {k: 0};
+function lastPhiBefore(k){ for (let i = k - 1; i >= 0; i--) if (frames[i] && frames[i].phi != null) return frames[i].phi; return phiStart; }
+async function manShow(){
+  const f = frames[man.k];
+  f.tv = await grab(tStart + (man.k + 0.5) / fpsF); curT = f.tv; draw(); posTxt();
+  const nb = frames.filter(x => x.phi != null).length;
+  $('#manTxt').innerHTML = '<b>Image ' + (man.k + 1) + ' / ' + frames.length + '</b> (t = ' + fr((f.tv - tStart) / factor * 1000, 1) + ' ms) : touche le bras qui tourne. ' + nb + ' image(s) pointée(s).';
+}
+async function manNext(){
+  if (man.k < frames.length - 1){ man.k++; await manShow(); } else manEnd();
+}
+function manEnd(){
+  setMode(null); $('#manBox').style.display = 'none'; $('#goTrack').disabled = $('#goManual').disabled = false;
+  const nb = valid().length;
+  msg($('#trackMsg'), '✔ Pointage manuel terminé : ' + nb + ' image(s) pointée(s). Les courbes sont dans <b>Résultats</b>.', nb >= 3 ? 'ok' : 'wa');
+  if (nb){ $('#corrBox').style.display = 'block'; $('#kSel').max = frames.length - 1; kCur = frames.length - 1; $('#kSel').value = kCur; kTxt(); }
+  compute();
+}
+$('#goManual').onclick = async () => {
+  if (tracking) return;
+  if (!vw){ msg($('#trackMsg'), 'Charge d\'abord une vidéo.', 'ko'); return; }
+  if (tStart == null || tEnd == null){ msg($('#trackMsg'), 'Place le début et la fin du mouvement (étape 2).', 'ko'); return; }
+  if (!O || !P){ msg($('#trackMsg'), 'Place l\'axe O et le point P sur l\'image de début (étape 3) : P donne l\'angle de départ.', 'ko'); return; }
+  const n = Math.round((tEnd - tStart) * fpsF) + 1;
+  if (n > 200 && !confirm(n + ' images à pointer : c\'est long. Continuer ?')) return;
+  phiStart = Math.atan2(-(P.y - O.y), P.x - O.x) / DEG;
+  frames = []; for (let k = 0; k < n; k++) frames.push({tv: tStart + k / fpsF, phi: null, q: 1, man: true});
+  frames[0].phi = phiStart; frames[0].tv = tStart;
+  $('#trackMsg').className = 'msg'; $('#corrBox').style.display = 'none'; $('#manBox').style.display = 'block';
+  $('#goTrack').disabled = $('#goManual').disabled = true;
+  man.k = 1; mode = null; setMode('M'); await manShow();
+};
+$('#manPrev').onclick = async () => { if (man.k > 1){ man.k--; await manShow(); } };
+$('#manSkip').onclick = () => manNext();
+$('#manEnd').onclick = () => manEnd();
+
+/* ---------- avertissements ---------- */
+function warnings(){
+  const W = [], dtImg = 1000 / (fpsF * factor);
+  let tMov = NaN; // durée attendue ou mesurée du mouvement (ms)
+  if ($('#useMod').checked){ const amp = Math.abs(+$('#mFin').value - +$('#mDeb').value), T = +$('#mT').value, w = +$('#mW').value; const v = Math.min(T > 0 ? amp / (T / 1000) : w, w); if (amp > 0 && v > 0) tMov = amp / v * 1000; }
+  else if (R && Number.isFinite(R.t90 - R.t10)) tMov = (R.t90 - R.t10) * 1000 / 0.8;
+  if (Number.isFinite(tMov)){
+    const nMov = tMov / dtImg;
+    const allMan = frames.length && frames.every(f => f.man);
+    if (nMov < 15 && allMan) W.push('⚠ Le mouvement ne compte qu\'environ <b>' + fr(Math.max(1, nMov), 0) + ' image(s)</b> à ' + fr(fpsF * factor, 0) + ' images/s : les angles pointés sont utilisables, mais la vitesse ω est peu précise. Pour mieux faire, filme au <b>ralenti</b> (120 ou 240 images/s).');
+    else if (nMov < 15) W.push('⚠ Le mouvement dure environ <b>' + fr(tMov, 0) + ' ms</b>, soit seulement <b>' + fr(Math.max(1, nMov), 0) + ' image(s)</b> à ' + fr(fpsF * factor, 0) + ' images/s : trop peu pour bien mesurer la vitesse, et le bras est flou. Filme au <b>ralenti</b> (120 ou 240 images/s) et indique la cadence réelle à l\'étape 1 — ou utilise le pointage manuel.');
+  }
+  if (R && R.md){
+    const a = Math.abs(R.ampM), b = Math.abs(R.ampMod);
+    if (b > 0 && (a < 0.7 * b || a > 1.3 * b)) W.push('⚠ Amplitude mesurée <b>' + fr(a, 1) + '°</b> pour <b>' + fr(b, 1) + '°</b> demandés : le suivi a peut-être décroché. Vérifie le trait rouge image par image (étape 4), corrige les images fausses ou refais la mesure en <b>pointage manuel</b>.');
+  }
+  const h = W.join('<br><br>');
+  [$('#trackWarn'), $('#resWarn')].forEach(e => { e.innerHTML = h; e.className = h ? 'msg on wa' : 'msg'; });
+  if ($('#resWarn').className === 'msg on wa') $('#resWarn').style.margin = '0 0 12px';
+}
+
 /* ---------- calculs : angle, vitesse, modèle, écarts ---------- */
 let R = null;
 function sens(){
-  const v = $('#sens').value; if (v !== 'auto') return +v;
-  if (frames.length < 2) return 1;
-  const dc = (+$('#mFin').value) - (+$('#mDeb').value), dp = frames[frames.length - 1].phi - frames[0].phi;
+  const sv = $('#sens').value; if (sv !== 'auto') return +sv;
+  const v = valid(); if (v.length < 2) return 1;
+  const dc = (+$('#mFin').value) - (+$('#mDeb').value), dp = v[v.length - 1].phi - v[0].phi;
   return (dc === 0 || dp === 0) ? 1 : Math.sign(dc) * Math.sign(dp);
 }
 function thetaOf(phi){ return (+$('#theta0').value || 0) + sens() * (phi - phiStart); }
@@ -591,8 +663,9 @@ function modelCurve(t0, tmin, tmax){
 function interp(T, Y, x){ if (x <= T[0]) return Y[0]; if (x >= T[T.length - 1]) return Y[Y.length - 1]; const i = Math.min(T.length - 2, Math.floor((x - T[0]) / (T[1] - T[0]))); const f = (x - T[i]) / (T[i+1] - T[i]); return Y[i] + f * (Y[i+1] - Y[i]); }
 function compute(){
   formula(); R = null;
-  if (frames.length < 3 || tStart == null){ fillRes(); return; }
-  const t = frames.map(f => (f.tv - tStart) / factor), th = frames.map(f => thetaOf(f.phi));
+  const VF = valid();
+  if (VF.length < 3 || tStart == null){ fillRes(); warnings(); return; }
+  const t = VF.map(f => (f.tv - tStart) / factor), th = VF.map(f => thetaOf(f.phi));
   const om = deriv(t, th, +$('#win').value);
   const n = t.length, k3 = Math.min(3, n);
   const thI = th.slice(0, k3).reduce((a, b) => a + b) / k3, thF = th.slice(-k3).reduce((a, b) => a + b) / k3;
@@ -600,7 +673,7 @@ function compute(){
   const wMaxM = Math.max(...om.filter(Number.isFinite).map(Math.abs));
   const t10 = crossT(t, th, thI + 0.1 * ampM, sgM > 0), t90 = crossT(t, th, thI + 0.9 * ampM, sgM > 0);
   const ext = sgM > 0 ? Math.max(...th) : Math.min(...th), over = Math.max(0, sgM * (ext - thF)) / Math.abs(ampM || 1) * 100;
-  R = {t, th, om, thI, thF, ampM, wMaxM, t10, t90, over, man: frames.map(f => f.man)};
+  R = {t, th, om, thI, thF, ampM, wMaxM, t10, t90, over, man: VF.map(f => f.man), fr: VF};
   if ($('#useMod').checked){
     // t0 : début du mouvement mesuré (écart > 2° ou 5 % de l'amplitude), ramené en arrière avec la pente du modèle
     const thr = Math.max(2, 0.05 * Math.abs(ampM));
@@ -618,7 +691,7 @@ function compute(){
     let se = 0; th.forEach((v, i) => se += (v - thM[i]) ** 2);
     Object.assign(R, {t0, md, thM, omM, omMfine, ampMod, m10, m90, wMod, rms: Math.sqrt(se / n)});
   }
-  fillRes(); drawPlots();
+  fillRes(); warnings(); drawPlots();
 }
 function fillRes(){
   const tab = $('#tab');
@@ -690,7 +763,7 @@ function csvText(sep){
   if (!R) return '';
   const c = v => Number.isFinite(v) ? String(+v.toFixed(3)).replace('.', ',') : '';
   const head = ['t (ms)', 'θ mesuré (°)', 'ω mesurée (°/s)'].concat(R.md ? ['θ modèle (°)', 'ω modèle (°/s)'] : []).concat(['corrélation', 'corrigé']);
-  const lines = R.t.map((t, i) => [c(t * 1000), c(R.th[i]), c(R.om[i])].concat(R.md ? [c(R.thM[i]), c(R.omM[i])] : []).concat([c(frames[i].q), frames[i].man ? 'oui' : '']).join(sep));
+  const lines = R.t.map((t, i) => [c(t * 1000), c(R.th[i]), c(R.om[i])].concat(R.md ? [c(R.thM[i]), c(R.omM[i])] : []).concat([c(R.fr[i].q), R.fr[i].man ? 'oui' : '']).join(sep));
   return head.join(sep) + '\n' + lines.join('\n');
 }
 $('#csv').onclick = () => {
