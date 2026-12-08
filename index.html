@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>Mesure d'angle par vidéo – SI</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#0f172a;--panel:#16213a;--panel2:#1e2b48;--ink:#e2e8f0;--mut:#94a3b8;--pri:#38bdf8;--acc:#f97316;--ok:#22c55e;--wa:#f59e0b;--ko:#ef4444;--line:#2a3a5c;--mod:#a78bfa}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:10px;padding:12px 14px 6px}
+header h1{font-size:19px;margin:0;font-weight:800;white-space:nowrap}
+header h1 span{color:var(--acc)}
+#sysSel{margin-left:auto;font-size:13px;max-width:55%}
+nav{display:flex;gap:4px;padding:6px 10px;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+nav button{flex:1;background:transparent;color:var(--mut);border:0;padding:9px 4px;border-radius:10px;font:600 14px system-ui}
+nav button.on{background:var(--panel2);color:#fff}
+main{padding:10px 12px 90px;max-width:900px;margin:auto}
+.view{display:none}.view.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.big{font:800 34px/1.1 system-ui;letter-spacing:-.5px}
+.big small{font-size:16px;font-weight:600;color:var(--mut);letter-spacing:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sub{color:var(--mut);font-size:14px}
+button.b,label.b{display:inline-block;font:700 15px system-ui;border:0;border-radius:12px;padding:11px 14px;background:var(--pri);color:#0f172a;cursor:pointer}
+.b.sec{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+.b.sm{padding:8px 11px;font-size:14px}
+button.b.go,label.b.go{background:var(--acc);color:#fff}
+button.b.on{outline:3px solid var(--acc)}
+button.b.wide{width:100%}
+button.b:disabled{opacity:.45}
+input,select{font:16px system-ui;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}
+input[type=number]{width:96px}
+input[type=range]{width:100%;padding:0;accent-color:var(--pri)}
+canvas{width:100%;display:block;border-radius:12px;background:#000;touch-action:none}
+canvas.plot{background:#0b1222;touch-action:auto}
+.msg{padding:10px 12px;border-radius:12px;margin-top:10px;font-size:14px;display:none;line-height:1.4}
+.msg.on{display:block}.msg.wa{background:rgba(245,158,11,.14);color:#fcd34d}.msg.ok{background:rgba(34,197,94,.14);color:#86efac}.msg.ko{background:rgba(239,68,68,.14);color:#fca5a5}.msg.in{background:rgba(56,189,248,.12);color:#bae6fd}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{color:var(--mut);font-weight:600}
+.tw{overflow-x:auto}
+.steps{counter-reset:s;padding-left:0;list-style:none;margin:0}
+.steps li{counter-increment:s;padding:6px 0 6px 34px;position:relative;font-size:15px;line-height:1.4}
+.steps li::before{content:counter(s);position:absolute;left:0;top:5px;width:24px;height:24px;border-radius:50%;background:var(--panel2);color:var(--pri);font-weight:800;display:grid;place-items:center;font-size:13px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut);margin:6px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
+.grid2>*{min-width:0}.grid2 select,.grid2 input[type=number]{width:100%}
+.nav5{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.nav5 .b{padding:9px 4px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:15px;margin-top:8px}
+.kv b{text-align:right;color:#fff}
+h2{font-size:17px;margin:0 0 8px}
+h2 .n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--acc);color:#fff;font-size:13px;margin-right:6px}
+p{line-height:1.45}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.prog{height:8px;border-radius:8px;background:var(--panel2);overflow:hidden;margin-top:10px}
+.prog i{display:block;height:100%;width:0;background:var(--acc)}
+.dis{opacity:.45;pointer-events:none}
+.formula{font-family:"Cambria Math","Times New Roman",serif;font-size:17px;background:var(--panel2);border-radius:10px;padding:8px 12px;margin:8px 0;line-height:1.7}
+.formula sub{font-size:.7em}
+.tiny{font-size:12.5px;color:var(--mut)}
+.good{color:#86efac}.bad{color:#fca5a5}
+</style>
+</head>
+<body>
+<header>
+  <h1>Mesure <span>d'angle</span></h1>
+  <select id="sysSel" aria-label="Système étudié"></select>
+</header>
+<nav>
+  <button data-v="mesure" class="on">🎥 Mesure</button>
+  <button data-v="res">📈 Résultats</button>
+  <button data-v="modele">🧮 Modèle</button>
+  <button data-v="aide">❔ Aide</button>
+</nav>
+<main>
+
+<!-- ============ MESURE ============ -->
+<section class="view on" id="v-mesure">
+  <div class="msg in on" id="sysInfo"></div>
+
+  <div class="card">
+    <h2><span class="n">1</span>Vidéo</h2>
+    <div class="row">
+      <label class="b go">🎬 Filmer<input type="file" accept="video/*" capture="environment" id="fCam" hidden></label>
+      <label class="b sec">📁 Choisir une vidéo<input type="file" accept="video/*" id="fFile" hidden></label>
+    </div>
+    <div id="vidInfo" class="sub" style="margin-top:8px">Aucune vidéo.</div>
+    <div class="grid2" style="margin-top:6px">
+      <label class="f">Cadence du fichier (images/s)
+        <input type="number" id="fpsFile" min="1" max="1000" step="1" value="30">
+      </label>
+      <label class="f">Cadence réelle de la prise de vue
+        <select id="fpsReal">
+          <option value="0">identique (vidéo normale)</option>
+          <option>60</option><option>120</option><option>240</option><option>480</option><option>960</option>
+        </select>
+      </label>
+    </div>
+    <div class="tiny" id="slowInfo">Facteur de ralenti : 1</div>
+  </div>
+
+  <div class="card" id="cardView">
+    <h2><span class="n">2</span>Début et fin du mouvement</h2>
+    <canvas id="cv" width="640" height="360"></canvas>
+    <input type="range" id="pos" min="0" max="1000" value="0" style="margin-top:10px">
+    <div class="sub" id="posTxt" style="text-align:center">—</div>
+    <div class="nav5">
+      <button class="b sec sm" data-step="-10">◀◀ 10</button>
+      <button class="b sec sm" data-step="-1">◀ 1</button>
+      <button class="b sec sm" data-step="1">1 ▶</button>
+      <button class="b sec sm" data-step="10">10 ▶▶</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="b sec" id="setStart">⏮ Début = ici</button>
+      <button class="b sec" id="setEnd">Fin = ici ⏭</button>
+      <span class="sub" id="segTxt">Début : — · Fin : —</span>
+    </div>
+    <p class="tiny">Choisis un début <b>un peu avant</b> le mouvement (bras immobile) et une fin <b>un peu après</b> (bras de nouveau immobile).</p>
+  </div>
+
+  <div class="card" id="cardCal">
+    <h2><span class="n">3</span>Étalonnage sur l'image de début</h2>
+    <p class="sub" style="margin-top:0">Touche l'image (tu peux faire glisser le doigt, une loupe apparaît) :</p>
+    <div class="row">
+      <button class="b sec" id="modeO">⊕ Axe de rotation O</button>
+      <button class="b sec" id="modeP">● Point du bras P</button>
+    </div>
+    <p class="tiny">O : le centre de l'axe (la vis du palonnier). P : un point du bras qui tourne, <b>vers son extrémité</b>, sur une partie bien contrastée. Le suivi regarde l'anneau dessiné entre 60 % et 100 % de la distance OP.</p>
+    <div class="grid2">
+      <label class="f">Angle au début (°)
+        <input type="number" id="theta0" step="1" value="50">
+      </label>
+      <label class="f">Sens de rotation
+        <select id="sens">
+          <option value="auto">auto (d'après la consigne)</option>
+          <option value="1">trigo = angle croissant</option>
+          <option value="-1">horaire = angle croissant</option>
+        </select>
+      </label>
+    </div>
+    <div class="sub" id="calTxt">O : — · P : —</div>
+  </div>
+
+  <div class="card" id="cardTrack">
+    <h2><span class="n">4</span>Suivi automatique</h2>
+    <button class="b go wide" id="goTrack">▶ Lancer le suivi</button>
+    <div class="prog"><i id="progBar"></i></div>
+    <div class="msg" id="trackMsg"></div>
+    <div id="corrBox" style="display:none;margin-top:10px">
+      <p class="sub" style="margin:0 0 6px">Vérifier image par image :</p>
+      <input type="range" id="kSel" min="0" max="0" value="0">
+      <div class="sub" id="kTxt" style="text-align:center">—</div>
+      <div class="row" style="justify-content:center;margin-top:6px">
+        <button class="b sec sm" id="kPrev">◀ image précédente</button>
+        <button class="b sec sm" id="kNext">image suivante ▶</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="b sec sm" id="modeCorr">✋ Corriger cette image</button>
+        <button class="b sec sm" id="reTrack">↻ Reprendre le suivi d'ici</button>
+        <button class="b sec sm" id="delPt">✖ Supprimer ce point</button>
+      </div>
+      <p class="tiny">Corriger : touche le bras sur l'image affichée. Les points corrigés sont marqués en orange.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ RÉSULTATS ============ -->
+<section class="view" id="v-res">
+  <div class="card">
+    <div class="row"><span class="sub">Résultats de la mesure</span><span class="sub" id="resSys" style="margin-left:auto"></span></div>
+    <div class="grid2" style="margin-top:6px">
+      <div><div class="sub">Amplitude mesurée</div><div class="big" id="kAmp">— <small>°</small></div></div>
+      <div><div class="sub">Vitesse maxi</div><div class="big" id="kW">— <small>°/s</small></div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Angle θ(t)</h2>
+    <canvas class="plot" id="pTheta" height="260"></canvas>
+    <div class="legend"><span><i style="background:var(--pri)"></i>mesure</span><span><i style="background:var(--mod)"></i>modèle</span><span><i style="background:var(--acc)"></i>point corrigé</span></div>
+  </div>
+  <div class="card">
+    <h2>Vitesse angulaire ω(t)</h2>
+    <canvas class="plot" id="pOmega" height="220"></canvas>
+    <div class="legend"><span><i style="background:var(--pri)"></i>mesure (dérivée lissée)</span><span><i style="background:var(--mod)"></i>modèle</span></div>
+    <label class="f" style="max-width:320px">Lissage de la dérivée
+      <select id="win"><option value="1">3 points</option><option value="2" selected>5 points</option><option value="3">7 points</option><option value="4">9 points</option><option value="6">13 points</option></select>
+    </label>
+  </div>
+  <div class="card">
+    <h2>Écarts mesure / modèle</h2>
+    <div class="tw"><table id="tab"></table></div>
+    <div class="row" style="margin-top:10px">
+      <button class="b" id="csv">⬇ Exporter CSV</button>
+      <button class="b sec" id="copy">📋 Copier le tableau</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ MODÈLE ============ -->
+<section class="view" id="v-modele">
+  <div class="card">
+    <h2>Consigne et modèle</h2>
+    <label class="row" style="font-size:15px;gap:8px;margin-bottom:6px"><input type="checkbox" id="useMod" checked style="width:20px;height:20px"> Comparer à un modèle</label>
+    <div id="modBox">
+      <div class="grid2">
+        <label class="f">Angle de départ θ<sub>départ</sub> (°)<input type="number" id="mDeb" step="1"></label>
+        <label class="f">Angle d'arrivée θ<sub>arrivée</sub> (°)<input type="number" id="mFin" step="1"></label>
+        <label class="f">Durée imposée T (ms)<input type="number" id="mT" min="0" step="10"></label>
+        <label class="f">Vitesse maxi ω<sub>max</sub> (°/s)<input type="number" id="mW" min="1" step="5"></label>
+        <label class="f">Modèle
+          <select id="mType"><option value="rampe">rampe à vitesse limitée</option><option value="ordre1">rampe + premier ordre</option></select>
+        </label>
+        <label class="f" id="tauBox">Constante de temps τ (ms)<input type="number" id="mTau" min="0" step="5" value="20"></label>
+      </div>
+      <button class="b sec sm" id="wFromMes">ω<sub>max</sub> ≈ mesure</button>
+      <div class="formula" id="formula"></div>
+      <p class="tiny" id="modHelp"></p>
+      <h2 style="margin-top:14px">Recalage dans le temps</h2>
+      <p class="sub" style="margin-top:0">La vidéo ne dit pas à quel instant l'ordre a été donné : le début du modèle (t<sub>0</sub>) est calé automatiquement sur le début du mouvement mesuré. Tu peux le décaler.</p>
+      <label class="f">Décalage de t<sub>0</sub> : <b id="offTxt">0 ms</b><input type="range" id="mOff" min="-100" max="100" step="1" value="0"></label>
+    </div>
+  </div>
+</section>
+
+<!-- ============ AIDE ============ -->
+<section class="view" id="v-aide">
+  <div class="card">
+    <h2>Bien filmer</h2>
+    <ol class="steps">
+      <li>Pose le téléphone sur un <b>support</b> (il ne doit pas bouger), à 15–30 cm, <b>bien en face de l'axe</b> de rotation : l'axe doit pointer vers l'objectif.</li>
+      <li>Éclaire bien la pièce. Le bras qui tourne doit se détacher nettement du fond (bras clair sur fond sombre, ou l'inverse).</li>
+      <li>Utilise le mode <b>ralenti</b> du téléphone (120 ou 240 images/s) : un servo fait 80° en environ 0,15 s, soit seulement 4 à 5 images à 30 images/s.</li>
+      <li>Lance l'enregistrement, déclenche le mouvement, arrête l'enregistrement.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>Analyser</h2>
+    <ol class="steps">
+      <li>Charge la vidéo. Vérifie la <b>cadence du fichier</b> (trouvée automatiquement) et indique la <b>cadence réelle de prise de vue</b> si la vidéo a été filmée au ralenti : l'appli en déduit le facteur de ralenti et les vraies durées.</li>
+      <li>Place le <b>début</b> juste avant le mouvement et la <b>fin</b> juste après.</li>
+      <li>Sur l'image de début, touche l'<b>axe O</b> puis un <b>point P</b> du bras. Indique l'angle connu au début (la consigne de départ).</li>
+      <li>Lance le suivi. Vérifie quelques images ; corrige si le repère rouge n'est plus sur le bras.</li>
+      <li>Dans <b>Résultats</b>, compare la mesure au modèle (onglet <b>Modèle</b>) et exporte le CSV.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>Comment l'angle est-il mesuré ?</h2>
+    <p class="sub">À chaque image, l'appli lit la luminosité sur un anneau centré sur O (entre 60 % et 100 % de OP), tous les 0,5°. Le bras forme une « bosse » sur ce profil. Le profil autour du bras, enregistré sur l'image de début, est recherché dans chaque nouvelle image par corrélation : son décalage donne la rotation du bras. Comme le bras tourne autour de O, son profil garde la même forme : la méthode fonctionne quel que soit l'angle.</p>
+    <div class="formula">θ(t) = θ<sub>début</sub> ± (φ(t) − φ(t<sub>début</sub>))</div>
+    <p class="sub">φ est l'angle du bras dans l'image. La vitesse angulaire ω est obtenue en dérivant θ par un polynôme de degré 2 ajusté sur quelques points voisins (lissage réglable).</p>
+    <p class="tiny">Les vidéos restent sur le téléphone : rien n'est envoyé sur Internet.</p>
+  </div>
+</section>
+</main>
+
+<video id="vid" playsinline muted preload="auto" style="display:none"></video>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const fr = (x, n = 1) => Number.isFinite(x) ? x.toFixed(n).replace('.', ',') : '—';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const DEG = Math.PI / 180;
+
+/* ---------- systèmes ---------- */
+const SYS = {
+  uhand: {nom: 'uHand:bit – servo du pouce', deb: 50, fin: 130, T: 150, w: 545, type: 'rampe', tau: 20, mod: true,
+    info: 'uHand:bit, servo du pouce (S2) : appuie sur le bouton <b>A</b> de la main (main ouverte, pouce à 50°), lance le film au ralenti, puis appuie sur <b>B</b> (poing, pouce à 130°).',
+    help: 'Le contrôleur reçoit l\'ordre « aller à 130° en 150 ms » (TEMPS_MS du programme de la main). ω<sub>max</sub> = 60° en 0,11 s, soit environ 545 °/s : valeur constructeur du servo LFD-01 à 6 V, à vérifier avec l\'alimentation réelle.'},
+  servo: {nom: 'Servomoteur (générique)', deb: 0, fin: 90, T: 0, w: 500, type: 'rampe', tau: 20, mod: true,
+    info: 'Servomoteur : filme le palonnier pendant un changement de consigne, puis renseigne la consigne dans l\'onglet Modèle.',
+    help: 'Sans durée imposée (T = 0), le servo est supposé aller à sa vitesse maximale ω<sub>max</sub>.'},
+  libre: {nom: 'Autre système (mesure seule)', deb: 0, fin: 90, T: 0, w: 500, type: 'rampe', tau: 20, mod: false,
+    info: 'Mesure de l\'angle de n\'importe quelle pièce qui tourne autour d\'un axe fixe, filmée de face.',
+    help: ''}
+};
+const sysSel = $('#sysSel');
+Object.entries(SYS).forEach(([k, s]) => sysSel.add(new Option(s.nom, k)));
+function store(k, v){ try { localStorage.setItem('ma_' + k, JSON.stringify(v)); } catch(e){} }
+function load(k, d){ try { const v = localStorage.getItem('ma_' + k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } }
+function applySys(k, keepUser){
+  const s = SYS[k]; sysSel.value = k; store('sys', k);
+  $('#sysInfo').innerHTML = s.info; $('#resSys').textContent = s.nom; $('#modHelp').innerHTML = s.help;
+  const u = keepUser ? load('mod_' + k, null) : null, m = u || s;
+  $('#mDeb').value = m.deb; $('#mFin').value = m.fin; $('#mT').value = m.T; $('#mW').value = m.w;
+  $('#mType').value = m.type; $('#mTau').value = m.tau; $('#useMod').checked = m.mod;
+  $('#theta0').value = m.deb;
+  modUI(); compute();
+}
+sysSel.onchange = () => applySys(sysSel.value, true);
+
+/* ---------- navigation ---------- */
+$$('nav button').forEach(b => b.onclick = () => {
+  $$('nav button').forEach(x => x.classList.toggle('on', x === b));
+  $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + b.dataset.v));
+  if (b.dataset.v === 'res') drawPlots();
+  window.scrollTo(0, 0);
+});
+
+/* ---------- vidéo ---------- */
+const vid = $('#vid'), cv = $('#cv'), cx = cv.getContext('2d');
+const frameC = document.createElement('canvas'), fx = frameC.getContext('2d', {willReadFrequently: true});
+let vw = 0, vh = 0, dur = 0, fpsF = 30, factor = 1, tStart = null, tEnd = null, curT = 0;
+let O = null, P = null, mode = null, frames = [], kCur = 0, loupe = null, tracking = false;
+const hasRVFC = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
+
+function msg(el, t, c){ el.innerHTML = t; el.className = 'msg on ' + c; }
+async function openVideo(file){
+  if (!file) return;
+  frames = []; O = P = null; tStart = tEnd = null; $('#corrBox').style.display = 'none'; $('#trackMsg').className = 'msg';
+  vid.src = URL.createObjectURL(file);
+  await new Promise((ok, ko) => { vid.onloadeddata = ok; vid.onerror = () => ko(new Error('format non lu')); }).catch(e => { $('#vidInfo').textContent = 'Vidéo illisible par ce navigateur (' + e.message + ').'; throw e; });
+  vw = vid.videoWidth; vh = vid.videoHeight; dur = vid.duration;
+  const sc = Math.min(1, 1280 / Math.max(vw, vh));
+  frameC.width = cv.width = Math.round(vw * sc); frameC.height = cv.height = Math.round(vh * sc);
+  $('#vidInfo').textContent = file.name + ' · ' + vw + '×' + vh + ' px · ' + fr(dur, 2) + ' s · recherche de la cadence…';
+  const f = await detectFps();
+  $('#fpsFile').value = f; updFactor();
+  $('#vidInfo').textContent = file.name + ' · ' + vw + '×' + vh + ' px · ' + fr(dur, 2) + ' s de vidéo';
+  $('#pos').max = Math.max(1, Math.round(dur * fpsF));
+  await showAt(0); calTxt(); segTxt();
+}
+$('#fCam').onchange = e => openVideo(e.target.files[0]).catch(() => {});
+$('#fFile').onchange = e => openVideo(e.target.files[0]).catch(() => {});
+
+async function detectFps(){
+  if (!hasRVFC) return 30;
+  const ts = [];
+  vid.currentTime = 0; vid.playbackRate = 1;
+  await new Promise(r => { let n = 0; const cb = (now, md) => { ts.push(md.mediaTime); if (++n < 40 && !vid.ended) vid.requestVideoFrameCallback(cb); else r(); }; vid.requestVideoFrameCallback(cb); vid.play().catch(r); setTimeout(r, 2500); });
+  vid.pause();
+  const d = []; for (let i = 1; i < ts.length; i++){ const x = ts[i] - ts[i-1]; if (x > 1e-4) d.push(x); }
+  if (d.length < 3) return 30;
+  d.sort((a, b) => a - b);
+  const f = 1 / d[Math.floor(d.length * 0.25)]; // les plus petits écarts = une image (les autres sont des images sautées)
+  const STD = [24, 25, 30, 48, 50, 60, 90, 100, 120, 240, 480, 960];
+  const best = STD.reduce((a, b) => Math.abs(b - f) < Math.abs(a - f) ? b : a);
+  return Math.abs(best - f) / best < 0.08 ? best : Math.round(f);
+}
+function updFactor(){
+  fpsF = Math.max(1, +$('#fpsFile').value || 30);
+  const r = +$('#fpsReal').value;
+  factor = r > 0 ? r / fpsF : 1;
+  $('#slowInfo').innerHTML = 'Facteur de ralenti : <b>' + fr(factor, factor % 1 ? 2 : 0) + '</b>' + (factor > 1 ? ' — 1 s de vidéo = ' + fr(1000 / factor, 1) + ' ms réelles · une image toutes les ' + fr(1000 / (fpsF * factor), 2) + ' ms' : ' — une image toutes les ' + fr(1000 / fpsF, 1) + ' ms');
+  $('#pos').max = Math.max(1, Math.round(dur * fpsF)); compute();
+}
+$('#fpsFile').oninput = updFactor; $('#fpsReal').onchange = updFactor;
+
+function seek(t){
+  return new Promise(res => {
+    let done = false; const fin = mt => { if (!done){ done = true; res(mt); } };
+    t = clamp(t, 0, Math.max(0, dur - 1e-3));
+    if (hasRVFC) vid.requestVideoFrameCallback((now, md) => fin(md.mediaTime));
+    vid.addEventListener('seeked', () => setTimeout(() => fin(t), hasRVFC ? 250 : 0), {once: true});
+    setTimeout(() => fin(t), 1500); // sécurité
+    vid.currentTime = t;
+  });
+}
+async function grab(t){ const mt = await seek(t); fx.drawImage(vid, 0, 0, frameC.width, frameC.height); return mt; }
+async function showAt(t){ curT = await grab(t); draw(); posTxt(); }
+function posTxt(){
+  const k = Math.round(curT * fpsF);
+  $('#posTxt').textContent = 'image ' + k + ' · ' + fr(curT, 3) + ' s';
+  $('#pos').value = k;
+}
+$('#pos').oninput = e => { if (vw) showAt((+e.target.value + .5) / fpsF); };
+$$('[data-step]').forEach(b => b.onclick = () => { if (vw) showAt((Math.round(curT * fpsF) + +b.dataset.step + .5) / fpsF); });
+function segTxt(){
+  const f = t => t == null ? '—' : 'image ' + Math.round(t * fpsF);
+  let s = 'Début : ' + f(tStart) + ' · Fin : ' + f(tEnd);
+  if (tStart != null && tEnd != null) s += ' · ' + (Math.round((tEnd - tStart) * fpsF) + 1) + ' images = ' + fr((tEnd - tStart) / factor * 1000, 0) + ' ms réelles';
+  $('#segTxt').textContent = s;
+}
+$('#setStart').onclick = () => { if (!vw) return; tStart = curT; if (tEnd != null && tEnd <= tStart) tEnd = null; frames = []; segTxt(); draw(); };
+$('#setEnd').onclick = () => { if (!vw) return; tEnd = curT; if (tStart != null && tEnd <= tStart) tStart = null; segTxt(); };
+
+/* ---------- étalonnage et correction (pointeur + loupe) ---------- */
+const S = () => cv.width / vw; // pixels vidéo → pixels canvas
+function setMode(m){ mode = mode === m ? null : m; $('#modeO').classList.toggle('on', mode === 'O'); $('#modeP').classList.toggle('on', mode === 'P'); $('#modeCorr').classList.toggle('on', mode === 'C'); }
+$('#modeO').onclick = async () => { if (!vw) return; if (tStart == null){ msg($('#trackMsg'), 'Place d\'abord le début du mouvement (étape 2) : l\'étalonnage se fait sur l\'image de début.', 'wa'); return; } if (tStart != null && Math.abs(curT - tStart) > 1e-4) await showAt(tStart + .5 / fpsF); setMode('O'); };
+$('#modeP').onclick = async () => { if (!vw) return; if (tStart == null){ msg($('#trackMsg'), 'Place d\'abord le début du mouvement (étape 2) : l\'étalonnage se fait sur l\'image de début.', 'wa'); return; } if (tStart != null && Math.abs(curT - tStart) > 1e-4) await showAt(tStart + .5 / fpsF); setMode('P'); };
+$('#modeCorr').onclick = () => { if (frames.length) setMode('C'); };
+function evPt(e){ const r = cv.getBoundingClientRect(); return {x: (e.clientX - r.left) / r.width * vw, y: (e.clientY - r.top) / r.height * vh}; }
+function setPt(p){
+  if (mode === 'O'){ O = p; frames = []; }
+  else if (mode === 'P'){ P = p; frames = []; }
+  else if (mode === 'C' && O && frames[kCur]){ const f = frames[kCur]; f.phi = unwrapNear(Math.atan2(-(p.y - O.y), p.x - O.x) / DEG, f.phi); f.q = 1; f.man = true; compute(); }
+  loupe = p; calTxt(); draw();
+}
+let down = false;
+cv.addEventListener('pointerdown', e => { if (!mode) return; down = true; cv.setPointerCapture(e.pointerId); setPt(evPt(e)); e.preventDefault(); });
+cv.addEventListener('pointermove', e => { if (down && mode) setPt(evPt(e)); });
+const up = () => { if (!down) return; down = false; loupe = null; if (mode === 'O' && O && !P) setMode('P'); else if (mode === 'P' || mode === 'O') setMode(null); draw(); };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+function calTxt(){
+  const p = q => q ? '(' + Math.round(q.x) + ' ; ' + Math.round(q.y) + ') px' : '—';
+  let t = 'O : ' + p(O) + ' · P : ' + p(P);
+  if (O && P) t += ' · OP = ' + Math.round(Math.hypot(P.x - O.x, P.y - O.y)) + ' px';
+  $('#calTxt').textContent = t;
+}
+
+/* ---------- dessin de l'image ---------- */
+function draw(){
+  if (!vw) return;
+  const s = S(), lw = Math.max(2, cv.width / 400);
+  cx.drawImage(frameC, 0, 0);
+  if (O){
+    if (P){
+      const r = Math.hypot(P.x - O.x, P.y - O.y) * s;
+      cx.strokeStyle = 'rgba(56,189,248,.55)'; cx.lineWidth = lw;
+      cx.setLineDash([lw * 3, lw * 3]);
+      [0.6, 1].forEach(k => { cx.beginPath(); cx.arc(O.x * s, O.y * s, r * k, 0, 2 * Math.PI); cx.stroke(); });
+      cx.setLineDash([]);
+      const f = frames.length ? frameAt(curT) : null;
+      const ang = f ? f.phi * DEG : Math.atan2(-(P.y - O.y), P.x - O.x);
+      cx.strokeStyle = f && f.man ? '#f97316' : '#ef4444'; cx.lineWidth = lw * 1.6;
+      cx.beginPath(); cx.moveTo(O.x * s, O.y * s); cx.lineTo(O.x * s + 1.15 * r * Math.cos(ang), O.y * s - 1.15 * r * Math.sin(ang)); cx.stroke();
+      if (!f){ cx.fillStyle = '#ef4444'; cx.beginPath(); cx.arc(P.x * s, P.y * s, lw * 3, 0, 2 * Math.PI); cx.fill(); }
+    }
+    cx.strokeStyle = '#facc15'; cx.lineWidth = lw;
+    const a = lw * 6; cx.beginPath(); cx.moveTo(O.x * s - a, O.y * s); cx.lineTo(O.x * s + a, O.y * s); cx.moveTo(O.x * s, O.y * s - a); cx.lineTo(O.x * s, O.y * s + a); cx.stroke();
+  }
+  if (loupe){
+    const R = cv.width * 0.16, z = 3, cxp = R + 8, cyp = R + 8, lx = loupe.x * s, ly = loupe.y * s;
+    cx.save(); cx.beginPath(); cx.arc(cxp, cyp, R, 0, 2 * Math.PI); cx.clip();
+    cx.drawImage(frameC, lx - R / z, ly - R / z, 2 * R / z, 2 * R / z, cxp - R, cyp - R, 2 * R, 2 * R);
+    cx.restore();
+    cx.strokeStyle = '#fff'; cx.lineWidth = lw; cx.beginPath(); cx.arc(cxp, cyp, R, 0, 2 * Math.PI); cx.stroke();
+    cx.strokeStyle = '#ef4444'; cx.beginPath(); cx.moveTo(cxp - 10, cyp); cx.lineTo(cxp + 10, cyp); cx.moveTo(cxp, cyp - 10); cx.lineTo(cxp, cyp + 10); cx.stroke();
+  }
+}
+function frameAt(t){ let b = null, d = 1e9; for (const f of frames){ const x = Math.abs(f.tv - t); if (x < d){ d = x; b = f; } } return d < 0.6 / fpsF ? b : null; }
+
+/* ---------- suivi : profil angulaire sur un anneau + corrélation ---------- */
+const NA = 720, STEP = 360 / NA; // 0,5°
+function grayOf(){
+  const w = frameC.width, h = frameC.height, d = fx.getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
+  for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = 0.299 * d[j] + 0.587 * d[j+1] + 0.114 * d[j+2];
+  return {g, w, h};
+}
+function profile(im, o, r){
+  const {g, w, h} = im, p = new Float32Array(NA), NR = 7;
+  for (let a = 0; a < NA; a++){
+    const c = Math.cos(a * STEP * DEG), sn = Math.sin(a * STEP * DEG); let sum = 0, n = 0;
+    for (let k = 0; k < NR; k++){
+      const rr = r * (0.6 + 0.4 * k / (NR - 1)), x = o.x + rr * c, y = o.y - rr * sn;
+      if (x < 0 || y < 0 || x >= w - 1 || y >= h - 1) continue;
+      const x0 = x | 0, y0 = y | 0, fx_ = x - x0, fy_ = y - y0, i = y0 * w + x0;
+      sum += (g[i] * (1 - fx_) + g[i+1] * fx_) * (1 - fy_) + (g[i+w] * (1 - fx_) + g[i+w+1] * fx_) * fy_; n++;
+    }
+    p[a] = n ? sum / n : 0;
+  }
+  return p;
+}
+let HW = 60; // demi-largeur du modèle (en pas de 0,5°), ajustée à la largeur du bras
+function templ(p, phi){ const t = new Float32Array(2 * HW + 1), c = Math.round(phi / STEP); for (let i = -HW; i <= HW; i++) t[i + HW] = p[((c + i) % NA + NA) % NA]; return norm(t); }
+function norm(t){ let m = 0; for (const v of t) m += v; m /= t.length; let s = 0; for (let i = 0; i < t.length; i++){ t[i] -= m; s += t[i] * t[i]; } s = Math.sqrt(s) || 1; for (let i = 0; i < t.length; i++) t[i] /= s; return t; }
+function nccAt(p, T, c){ // c : indice du centre (entier)
+  let m = 0, s = 0; const n = T.length, v = new Float32Array(n);
+  for (let i = 0; i < n; i++){ v[i] = p[((c - HW + i) % NA + NA) % NA]; m += v[i]; }
+  m /= n; let dot = 0;
+  for (let i = 0; i < n; i++){ const x = v[i] - m; s += x * x; dot += x * T[i]; }
+  return dot / (Math.sqrt(s) || 1);
+}
+function search(p, T, phiPred, span){
+  const c0 = Math.round(phiPred / STEP), ns = Math.round(span / STEP);
+  let best = -2, bk = 0; const sc = [];
+  for (let k = -ns; k <= ns; k++){ const v = nccAt(p, T, c0 + k); sc.push(v); if (v > best){ best = v; bk = k; } }
+  let sub = 0; const i = bk + ns;
+  if (i > 0 && i < sc.length - 1){ const a = sc[i-1], b = sc[i], c = sc[i+1], den = a - 2 * b + c; if (den < 0) sub = clamp(0.5 * (a - c) / den, -0.5, 0.5); }
+  return {phi: (c0 + bk + sub) * STEP, q: best, edge: Math.abs(bk) >= ns - 1};
+}
+function unwrapNear(a, ref){ while (a - ref > 180) a -= 360; while (a - ref < -180) a += 360; return a; }
+
+let T0 = null, phiStart = 0, rWork = 0, oWork = null, dPsi = 0;
+// repère la « bosse » du bras sur le profil de départ : centre et largeur
+function bump(p, phi){
+  const c = Math.round(phi / STEP), at = i => p[((i % NA) + NA) % NA];
+  const around = []; for (let i = -90; i <= 90; i++) around.push(at(c + i));
+  const base = around.slice().sort((a, b) => a - b)[90];
+  const sg = at(c) >= base ? 1 : -1;
+  let pk = c; for (let i = -40; i <= 40; i++) if (sg * at(c + i) > sg * at(pk)) pk = c + i;
+  const half = (at(pk) + base) / 2;
+  let l = pk, r = pk;
+  while (l > pk - 120 && sg * (at(l - 1) - half) > 0) l--;
+  while (r < pk + 120 && sg * (at(r + 1) - half) > 0) r++;
+  return {center: (l + r) / 2 * STEP, half: (r - l) / 2};
+}
+async function track(fromK){
+  if (tracking) return;
+  if (!vw){ msg($('#trackMsg'), 'Charge d\'abord une vidéo.', 'ko'); return; }
+  if (tStart == null || tEnd == null){ msg($('#trackMsg'), 'Place le début et la fin du mouvement (étape 2).', 'ko'); return; }
+  if (!O || !P){ msg($('#trackMsg'), 'Place l\'axe O et le point P sur l\'image de début (étape 3).', 'ko'); return; }
+  const s = S(); oWork = {x: O.x * s, y: O.y * s}; rWork = Math.hypot(P.x - O.x, P.y - O.y) * s;
+  if (rWork < 12){ msg($('#trackMsg'), 'P est trop près de O : choisis un point plus loin sur le bras.', 'ko'); return; }
+  tracking = true; setMode(null); $('#goTrack').disabled = true;
+  const n = Math.round((tEnd - tStart) * fpsF) + 1;
+  try {
+    if (!fromK){
+      await grab(tStart + 0.5 / fpsF);
+      const p0 = profile(grayOf(), oWork, rWork);
+      phiStart = Math.atan2(-(P.y - O.y), P.x - O.x) / DEG;
+      // modèle centré sur le bras, de largeur adaptée (on évite d'y inclure le décor fixe)
+      const bp = bump(p0, phiStart);
+      HW = clamp(Math.round(bp.half * 1.6 + 4), 12, 60);
+      dPsi = bp.center - phiStart;
+      T0 = templ(p0, bp.center);
+      frames = [];
+    } else frames = frames.slice(0, fromK + 1);
+    let lastMt = frames.length ? frames[frames.length - 1].tv : -1;
+    for (let k = frames.length; k < n; k++){
+      const mt = await grab(tStart + (k + 0.5) / fpsF);
+      if (Math.abs(mt - lastMt) < 0.3 / fpsF) continue; // image déjà vue
+      lastMt = mt;
+      const p = profile(grayOf(), oWork, rWork);
+      let pred = phiStart;
+      if (frames.length >= 2){ const a = frames[frames.length - 1].phi, b = frames[frames.length - 2].phi; pred = a + clamp(a - b, -40, 40); }
+      else if (frames.length === 1) pred = frames[0].phi;
+      let r = search(p, T0, pred + dPsi, 35);
+      if (r.edge) r = search(p, T0, pred + dPsi, 100);
+      const prev = frames.length ? frames[frames.length - 1].phi : phiStart;
+      frames.push({tv: mt, phi: unwrapNear(r.phi - dPsi, prev), q: r.q, man: false});
+      $('#progBar').style.width = (100 * (k + 1) / n) + '%';
+      if (k % 4 === 0){ curT = mt; draw(); }
+    }
+    curT = frames[frames.length - 1].tv; draw();
+    const bad = frames.filter(f => f.q < 0.6).length;
+    msg($('#trackMsg'), '✔ ' + frames.length + ' images analysées.' + (bad ? ' ' + bad + ' image(s) douteuse(s) (corrélation &lt; 0,6) : vérifie-les ci-dessous.' : ' Suivi de bonne qualité.') + ' Les courbes sont dans <b>Résultats</b>.', bad ? 'wa' : 'ok');
+    $('#corrBox').style.display = 'block'; $('#kSel').max = frames.length - 1; kCur = frames.length - 1; $('#kSel').value = kCur; kTxt();
+    compute();
+  } catch(e){ msg($('#trackMsg'), 'Erreur pendant le suivi : ' + e.message, 'ko'); }
+  tracking = false; $('#goTrack').disabled = false;
+}
+$('#goTrack').onclick = () => track(0);
+$('#reTrack').onclick = () => { if (frames.length) track(kCur); };
+$('#delPt').onclick = () => { if (frames.length > 3){ frames.splice(kCur, 1); kCur = Math.min(kCur, frames.length - 1); $('#kSel').max = frames.length - 1; $('#kSel').value = kCur; goK(); compute(); } };
+function kTxt(){ const f = frames[kCur]; if (!f) return; const th = thetaOf(f.phi); $('#kTxt').innerHTML = 'image ' + (kCur + 1) + '/' + frames.length + ' · t = ' + fr((f.tv - tStart) / factor * 1000, 1) + ' ms · θ = ' + fr(th, 1) + '° · corr. ' + fr(f.q, 2) + (f.man ? ' · <span style="color:#f97316">corrigé</span>' : ''); }
+async function goK(){ const f = frames[kCur]; if (!f) return; await showAt(f.tv); kTxt(); }
+$('#kSel').oninput = e => { kCur = +e.target.value; goK(); };
+$('#kPrev').onclick = () => { if (kCur > 0){ kCur--; $('#kSel').value = kCur; goK(); } };
+$('#kNext').onclick = () => { if (kCur < frames.length - 1){ kCur++; $('#kSel').value = kCur; goK(); } };
+
+/* ---------- calculs : angle, vitesse, modèle, écarts ---------- */
+let R = null;
+function sens(){
+  const v = $('#sens').value; if (v !== 'auto') return +v;
+  if (frames.length < 2) return 1;
+  const dc = (+$('#mFin').value) - (+$('#mDeb').value), dp = frames[frames.length - 1].phi - frames[0].phi;
+  return (dc === 0 || dp === 0) ? 1 : Math.sign(dc) * Math.sign(dp);
+}
+function thetaOf(phi){ return (+$('#theta0').value || 0) + sens() * (phi - phiStart); }
+function deriv(t, y, m){
+  const n = t.length, w = new Array(n).fill(NaN);
+  for (let i = 0; i < n; i++){
+    const a = Math.max(0, i - m), b = Math.min(n - 1, i + m); if (b - a < 2) continue;
+    // ajustement y = c0 + c1 (t-ti) + c2 (t-ti)²  →  dérivée = c1
+    let S0 = 0, S1 = 0, S2 = 0, S3 = 0, S4 = 0, Y0 = 0, Y1 = 0, Y2 = 0;
+    for (let j = a; j <= b; j++){ const x = t[j] - t[i], x2 = x * x; S0++; S1 += x; S2 += x2; S3 += x2 * x; S4 += x2 * x2; Y0 += y[j]; Y1 += x * y[j]; Y2 += x2 * y[j]; }
+    const M = [[S0, S1, S2], [S1, S2, S3], [S2, S3, S4]], V = [Y0, Y1, Y2];
+    const det = m3 => m3[0][0]*(m3[1][1]*m3[2][2]-m3[1][2]*m3[2][1]) - m3[0][1]*(m3[1][0]*m3[2][2]-m3[1][2]*m3[2][0]) + m3[0][2]*(m3[1][0]*m3[2][1]-m3[1][1]*m3[2][0]);
+    const D = det(M); if (Math.abs(D) < 1e-18) continue;
+    const M1 = M.map((r, k) => [r[0], V[k], r[2]]);
+    w[i] = det(M1) / D;
+  }
+  return w;
+}
+function crossT(t, y, level, rising){ for (let i = 1; i < t.length; i++){ const a = y[i-1] - level, b = y[i] - level; if (rising ? (a < 0 && b >= 0) : (a > 0 && b <= 0)) return t[i-1] + (t[i] - t[i-1]) * a / (a - b); } return NaN; }
+function modelCurve(t0, tmin, tmax){
+  const deb = +$('#mDeb').value, fin = +$('#mFin').value, T = Math.max(0, +$('#mT').value || 0) / 1000, wmax = Math.max(1, +$('#mW').value || 1);
+  const amp = fin - deb, sg = Math.sign(amp) || 1;
+  let v = T > 0 ? Math.abs(amp) / T : wmax; v = Math.min(v, wmax);
+  const tau = $('#mType').value === 'ordre1' ? Math.max(0, +$('#mTau').value || 0) / 1000 : 0;
+  const dt = 0.0002, t = [], y = []; let yf = deb;
+  for (let x = tmin; x <= tmax + 1e-9; x += dt){
+    const ramp = x <= t0 ? deb : deb + sg * Math.min(v * (x - t0), Math.abs(amp));
+    yf = tau > 0 ? yf + (ramp - yf) * (1 - Math.exp(-dt / tau)) : ramp;
+    t.push(x); y.push(yf);
+  }
+  return {t, y, v, deb, fin, amp};
+}
+function interp(T, Y, x){ if (x <= T[0]) return Y[0]; if (x >= T[T.length - 1]) return Y[Y.length - 1]; const i = Math.min(T.length - 2, Math.floor((x - T[0]) / (T[1] - T[0]))); const f = (x - T[i]) / (T[i+1] - T[i]); return Y[i] + f * (Y[i+1] - Y[i]); }
+function compute(){
+  formula(); R = null;
+  if (frames.length < 3 || tStart == null){ fillRes(); return; }
+  const t = frames.map(f => (f.tv - tStart) / factor), th = frames.map(f => thetaOf(f.phi));
+  const om = deriv(t, th, +$('#win').value);
+  const n = t.length, k3 = Math.min(3, n);
+  const thI = th.slice(0, k3).reduce((a, b) => a + b) / k3, thF = th.slice(-k3).reduce((a, b) => a + b) / k3;
+  const ampM = thF - thI, sgM = Math.sign(ampM) || 1;
+  const wMaxM = Math.max(...om.filter(Number.isFinite).map(Math.abs));
+  const t10 = crossT(t, th, thI + 0.1 * ampM, sgM > 0), t90 = crossT(t, th, thI + 0.9 * ampM, sgM > 0);
+  const ext = sgM > 0 ? Math.max(...th) : Math.min(...th), over = Math.max(0, sgM * (ext - thF)) / Math.abs(ampM || 1) * 100;
+  R = {t, th, om, thI, thF, ampM, wMaxM, t10, t90, over, man: frames.map(f => f.man)};
+  if ($('#useMod').checked){
+    // t0 : début du mouvement mesuré (écart > 2° ou 5 % de l'amplitude), ramené en arrière avec la pente du modèle
+    const thr = Math.max(2, 0.05 * Math.abs(ampM));
+    let i0 = th.findIndex(v => Math.abs(v - thI) > thr); if (i0 < 0) i0 = 0;
+    const md0 = modelCurve(0, 0, 0.001);
+    let t0 = t[i0] - Math.abs(th[i0] - thI) / md0.v;
+    t0 += (+$('#mOff').value) / 1000;
+    const md = modelCurve(t0, Math.min(t[0], t0) - 0.01, t[n - 1] + 0.01);
+    const thM = t.map(x => interp(md.t, md.y, x));
+    const omMfine = md.y.map((v, i) => i ? (v - md.y[i-1]) / (md.t[i] - md.t[i-1]) : 0);
+    const omM = t.map(x => interp(md.t, omMfine, x));
+    const ampMod = md.fin - md.deb, sgD = Math.sign(ampMod) || 1;
+    const m10 = crossT(md.t, md.y, md.deb + 0.1 * ampMod, sgD > 0), m90 = crossT(md.t, md.y, md.deb + 0.9 * ampMod, sgD > 0);
+    const wMod = Math.max(...omMfine.map(Math.abs));
+    let se = 0; th.forEach((v, i) => se += (v - thM[i]) ** 2);
+    Object.assign(R, {t0, md, thM, omM, omMfine, ampMod, m10, m90, wMod, rms: Math.sqrt(se / n)});
+  }
+  fillRes(); drawPlots();
+}
+function fillRes(){
+  const tab = $('#tab');
+  if (!R){ $('#kAmp').innerHTML = '— <small>°</small>'; $('#kW').innerHTML = '— <small>°/s</small>'; tab.innerHTML = '<tr><td class="sub">Pas encore de mesure : fais le suivi dans l\'onglet Mesure.</td></tr>'; return; }
+  $('#kAmp').innerHTML = fr(Math.abs(R.ampM), 1) + ' <small>°</small>'; $('#kW').innerHTML = fr(R.wMaxM, 0) + ' <small>°/s</small>';
+  const M = !!R.md, rows = [];
+  const pct = (a, b) => Number.isFinite(a) && Number.isFinite(b) && b ? fr((a - b) / Math.abs(b) * 100, 1) + ' %' : '—';
+  rows.push(['Angle initial (°)', fr(R.thI, 1), M ? fr(R.md.deb, 1) : '—', M ? fr(R.thI - R.md.deb, 1) : '—']);
+  rows.push(['Angle final (°)', fr(R.thF, 1), M ? fr(R.md.fin, 1) : '—', M ? fr(R.thF - R.md.fin, 1) : '—']);
+  rows.push(['Amplitude (°)', fr(Math.abs(R.ampM), 1), M ? fr(Math.abs(R.ampMod), 1) : '—', M ? pct(Math.abs(R.ampM), Math.abs(R.ampMod)) : '—']);
+  rows.push(['Vitesse maxi |ω| (°/s)', fr(R.wMaxM, 0), M ? fr(R.wMod, 0) : '—', M ? pct(R.wMaxM, R.wMod) : '—']);
+  rows.push(['Durée 10 % → 90 % (ms)', fr((R.t90 - R.t10) * 1000, 1), M ? fr((R.m90 - R.m10) * 1000, 1) : '—', M ? pct(R.t90 - R.t10, R.m90 - R.m10) : '—']);
+  rows.push(['Dépassement (% de l\'amplitude)', fr(R.over, 1), M ? '0' : '—', '']);
+  if (M) rows.push(['Écart moyen θ mesure / modèle (°)', '', '', fr(R.rms, 1) + ' (valeur efficace)']);
+  tab.innerHTML = '<tr><th>Grandeur</th><th>Mesure</th><th>Modèle</th><th>Écart</th></tr>' + rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('');
+}
+['#theta0', '#sens', '#win', '#mDeb', '#mFin', '#mT', '#mW', '#mType', '#mTau', '#useMod'].forEach(id => $(id).addEventListener(id === '#sens' || id === '#win' || id === '#mType' || id === '#useMod' ? 'change' : 'input', () => { saveMod(); modUI(); compute(); }));
+$('#mOff').oninput = () => { $('#offTxt').textContent = $('#mOff').value + ' ms'; compute(); };
+$('#mDeb').addEventListener('change', () => { $('#theta0').value = $('#mDeb').value; compute(); });
+function saveMod(){ store('mod_' + sysSel.value, {deb: +$('#mDeb').value, fin: +$('#mFin').value, T: +$('#mT').value, w: +$('#mW').value, type: $('#mType').value, tau: +$('#mTau').value, mod: $('#useMod').checked}); }
+function modUI(){ $('#modBox').classList.toggle('dis', !$('#useMod').checked); $('#tauBox').style.visibility = $('#mType').value === 'ordre1' ? 'visible' : 'hidden'; }
+$('#wFromMes').onclick = () => { if (R && Number.isFinite(R.wMaxM)){ $('#mW').value = Math.round(R.wMaxM); saveMod(); compute(); } };
+function formula(){
+  const deb = +$('#mDeb').value, fin = +$('#mFin').value, T = +$('#mT').value, w = +$('#mW').value, amp = Math.abs(fin - deb);
+  const v = Math.min(T > 0 ? amp / (T / 1000) : w, w);
+  let h = 'Vitesse de la rampe : v = ' + (T > 0 ? 'min( |θ<sub>arrivée</sub> − θ<sub>départ</sub>| / T ; ω<sub>max</sub> ) = min( ' + fr(amp, 0) + ' / ' + fr(T / 1000, 3) + ' ; ' + fr(w, 0) + ' )' : 'ω<sub>max</sub>') + ' = <b>' + fr(v, 0) + ' °/s</b><br>';
+  h += 'θ(t) = θ<sub>départ</sub> ± v·(t − t<sub>0</sub>), jusqu\'à θ<sub>arrivée</sub>, atteint en ' + fr(amp / v * 1000, 0) + ' ms';
+  if ($('#mType').value === 'ordre1') h += '<br>puis filtrage du premier ordre : τ·dθ/dt + θ = θ<sub>rampe</sub>(t)';
+  $('#formula').innerHTML = h;
+}
+
+/* ---------- tracés ---------- */
+function plot(cvs, series, ylab){
+  if (!cvs.dataset.h) cvs.dataset.h = cvs.getAttribute('height');
+  const dpr = Math.min(2, devicePixelRatio || 1), W = cvs.clientWidth, H = +cvs.dataset.h;
+  if (!W) return;
+  cvs.width = W * dpr; cvs.height = H * dpr; cvs.style.height = H + 'px';
+  const g = cvs.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const pts = series.flatMap(s => s.x.map((x, i) => [x, s.y[i]])).filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+  g.font = '12px system-ui'; g.fillStyle = '#94a3b8';
+  if (!pts.length){ g.fillText('Pas encore de mesure.', 12, 24); return; }
+  let x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1]));
+  if (x1 - x0 < 1e-9) x1 = x0 + 1; const py = (y1 - y0) * 0.08 || 1; y0 -= py; y1 += py;
+  const L = 50, Rr = 10, T = 10, B = 30, X = x => L + (x - x0) / (x1 - x0) * (W - L - Rr), Y = y => H - B - (y - y0) / (y1 - y0) * (H - T - B);
+  const nice = (a, b, n) => { const r = (b - a) / n, p = Math.pow(10, Math.floor(Math.log10(r))), m = r / p, st = (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; const out = []; for (let v = Math.ceil(a / st) * st; v <= b + 1e-9; v += st) out.push(+v.toFixed(10)); return out; };
+  g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1;
+  nice(y0, y1, 5).forEach(v => { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - Rr, Y(v)); g.stroke(); g.fillText(String(v).replace('.', ','), 4, Y(v) + 4); });
+  nice(x0, x1, 6).forEach(v => { g.beginPath(); g.moveTo(X(v), T); g.lineTo(X(v), H - B); g.stroke(); g.fillText(String(v).replace('.', ','), X(v) - 8, H - B + 15); });
+  g.fillText('t (ms)', W - 44, H - 3); g.save(); g.translate(12, T + 2); g.fillText(ylab, 0, 10); g.restore();
+  series.forEach(s => {
+    g.strokeStyle = g.fillStyle = s.c; g.lineWidth = s.w || 2;
+    if (s.line){ g.beginPath(); let st = false; s.x.forEach((x, i) => { const y = s.y[i]; if (!Number.isFinite(y)){ st = false; return; } st ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)); st = true; }); g.stroke(); }
+    if (s.dots) s.x.forEach((x, i) => { const y = s.y[i]; if (!Number.isFinite(y)) return; g.fillStyle = s.hl && s.hl[i] ? '#f97316' : s.c; g.beginPath(); g.arc(X(x), Y(y), s.hl && s.hl[i] ? 4 : 2.6, 0, 2 * Math.PI); g.fill(); });
+  });
+}
+function drawPlots(){
+  if (!$('#v-res').classList.contains('on')) return;
+  if (!R){ plot($('#pTheta'), [], 'θ (°)'); plot($('#pOmega'), [], 'ω (°/s)'); return; }
+  const ms = R.t.map(x => x * 1000), sT = [], sW = [];
+  if (R.md){ const mt = R.md.t.map(x => x * 1000); sT.push({x: mt, y: R.md.y, c: '#a78bfa', line: true, w: 2}); sW.push({x: mt, y: R.omMfine, c: '#a78bfa', line: true, w: 2}); }
+  sT.push({x: ms, y: R.th, c: '#38bdf8', line: true, dots: true, w: 1.2, hl: R.man});
+  sW.push({x: ms, y: R.om, c: '#38bdf8', line: true, dots: true, w: 1.2});
+  plot($('#pTheta'), sT, 'θ (°)'); plot($('#pOmega'), sW, 'ω (°/s)');
+}
+addEventListener('resize', drawPlots);
+
+/* ---------- export ---------- */
+function csvText(sep){
+  if (!R) return '';
+  const c = v => Number.isFinite(v) ? String(+v.toFixed(3)).replace('.', ',') : '';
+  const head = ['t (ms)', 'θ mesuré (°)', 'ω mesurée (°/s)'].concat(R.md ? ['θ modèle (°)', 'ω modèle (°/s)'] : []).concat(['corrélation', 'corrigé']);
+  const lines = R.t.map((t, i) => [c(t * 1000), c(R.th[i]), c(R.om[i])].concat(R.md ? [c(R.thM[i]), c(R.omM[i])] : []).concat([c(frames[i].q), frames[i].man ? 'oui' : '']).join(sep));
+  return head.join(sep) + '\n' + lines.join('\n');
+}
+$('#csv').onclick = () => {
+  if (!R) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + csvText(';')], {type: 'text/csv'}));
+  a.download = 'mesure_angle_' + sysSel.value + '.csv'; a.click();
+};
+$('#copy').onclick = () => { if (R) navigator.clipboard.writeText(csvText('\t')).then(() => { $('#copy').textContent = '✔ Copié'; setTimeout(() => $('#copy').textContent = '📋 Copier le tableau', 1500); }); };
+
+/* ---------- démarrage ---------- */
+applySys(load('sys', 'uhand'), true);
+$('#offTxt').textContent = '0 ms';
+fillRes();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
