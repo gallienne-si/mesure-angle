@@ -135,7 +135,7 @@ p{line-height:1.45}
       <button class="b sec" id="modeO">⊕ Axe de rotation O</button>
       <button class="b sec" id="modeP">● Point du bras P</button>
     </div>
-    <p class="tiny">O : le centre de l'axe (la vis du palonnier). P : un point du bras qui tourne, <b>vers son extrémité</b>, sur une partie bien contrastée. Le suivi regarde l'anneau dessiné entre 60 % et 100 % de la distance OP.</p>
+    <p class="tiny">O : le centre de l'axe (la vis du palonnier). P : un point du bras qui tourne, <b>sur sa partie bien visible et contrastée</b> (par exemple le milieu du palonnier blanc), <b>pas sur une pièce qui y est accrochée</b> (biellette noire, rotule) : ces pièces ne tournent pas comme le bras. Le suivi regarde l'anneau dessiné entre 60 % et 100 % de la distance OP.</p>
     <div class="grid2">
       <label class="f">Angle au début (°)
         <input type="number" id="theta0" step="1" value="50">
@@ -336,25 +336,58 @@ async function openVideo(file){
   const sc = Math.min(1, 1280 / Math.max(vw, vh));
   frameC.width = cv.width = Math.round(vw * sc); frameC.height = cv.height = Math.round(vh * sc);
   $('#vidInfo').textContent = file.name + ' · ' + vw + '×' + vh + ' px · ' + fr(dur, 2) + ' s · recherche de la cadence…';
-  const f = await detectFps();
+  let f = null, how = 'lue dans le fichier';
+  try { f = await fpsFromMp4(file); } catch(e){ f = null; }
+  if (!f){ f = await detectFps(); how = 'estimée à la lecture : vérifie-la'; }
   $('#fpsFile').value = f; updFactor();
-  $('#vidInfo').textContent = file.name + ' · ' + vw + '×' + vh + ' px · ' + fr(dur, 2) + ' s de vidéo';
+  $('#vidInfo').textContent = file.name + ' · ' + vw + '×' + vh + ' px · ' + fr(dur, 2) + ' s de vidéo · cadence ' + f + ' images/s (' + how + ')';
   $('#pos').max = Math.max(1, Math.round(dur * fpsF));
   await showAt(0); calTxt(); segTxt();
 }
 $('#fCam').onchange = e => openVideo(e.target.files[0]).catch(() => {});
 $('#fFile').onchange = e => openVideo(e.target.files[0]).catch(() => {});
 
+// cadence exacte lue dans un fichier MP4 / MOV (boîtes moov > trak > mdia : mdhd = échelle de temps, stts = durée de chaque image)
+async function fpsFromMp4(file){
+  const rd = async (a, n) => new DataView(await file.slice(a, a + n).arrayBuffer());
+  const typ = (dv, o) => String.fromCharCode(dv.getUint8(o), dv.getUint8(o+1), dv.getUint8(o+2), dv.getUint8(o+3));
+  let pos = 0, moov = null;
+  for (let guard = 0; pos < file.size - 8 && guard < 64; guard++){
+    const h = await rd(pos, 16); let size = h.getUint32(0); const t = typ(h, 4); let hl = 8;
+    if (size === 1){ size = h.getUint32(8) * 4294967296 + h.getUint32(12); hl = 16; } else if (size === 0) size = file.size - pos;
+    if (size < 8) return null;
+    if (t === 'moov'){ moov = {a: pos + hl, n: size - hl}; break; }
+    pos += size;
+  }
+  if (!moov || moov.n > 64e6) return null;
+  const dv = await rd(moov.a, moov.n), end = moov.n;
+  function kids(a, b){ const out = []; let o = a; while (o + 8 <= b){ let sz = dv.getUint32(o), hl = 8; const t = typ(dv, o + 4); if (sz === 1){ sz = dv.getUint32(o + 8) * 4294967296 + dv.getUint32(o + 12); hl = 16; } else if (sz === 0) sz = b - o; if (sz < 8) break; out.push({t, a: o + hl, b: Math.min(b, o + sz)}); o += sz; } return out; }
+  const find = (list, t) => list.find(x => x.t === t);
+  for (const trak of kids(0, end).filter(x => x.t === 'trak')){
+    const mdia = find(kids(trak.a, trak.b), 'mdia'); if (!mdia) continue;
+    const mk = kids(mdia.a, mdia.b), hdlr = find(mk, 'hdlr'), mdhd = find(mk, 'mdhd');
+    if (!hdlr || !mdhd || typ(dv, hdlr.a + 8) !== 'vide') continue;
+    const v = dv.getUint8(mdhd.a), scale = dv.getUint32(mdhd.a + (v === 1 ? 20 : 12));
+    const minf = find(mk, 'minf'), stbl = minf && find(kids(minf.a, minf.b), 'stbl'), stts = stbl && find(kids(stbl.a, stbl.b), 'stts');
+    if (!stts || !scale) return null;
+    const n = dv.getUint32(stts.a + 4); let best = 0, delta = 0;
+    for (let i = 0; i < n && stts.a + 8 + 8 * i + 8 <= stts.b; i++){ const c = dv.getUint32(stts.a + 8 + 8 * i), d = dv.getUint32(stts.a + 12 + 8 * i); if (c > best && d > 0){ best = c; delta = d; } }
+    if (!delta) return null;
+    const f = scale / delta;
+    return Math.abs(f - Math.round(f)) < 0.02 ? Math.round(f) : +f.toFixed(2);
+  }
+  return null;
+}
 async function detectFps(){
   if (!hasRVFC) return 30;
   const ts = [];
-  vid.currentTime = 0; vid.playbackRate = 1;
-  await new Promise(r => { let n = 0; const cb = (now, md) => { ts.push(md.mediaTime); if (++n < 40 && !vid.ended) vid.requestVideoFrameCallback(cb); else r(); }; vid.requestVideoFrameCallback(cb); vid.play().catch(r); setTimeout(r, 2500); });
-  vid.pause();
+  vid.currentTime = 0; vid.playbackRate = 0.25; // lecture ralentie : chaque image est affichée, même à 120 ou 240 images/s
+  await new Promise(r => { let n = 0; const cb = (now, md) => { ts.push(md.mediaTime); if (++n < 60 && !vid.ended) vid.requestVideoFrameCallback(cb); else r(); }; vid.requestVideoFrameCallback(cb); vid.play().catch(r); setTimeout(r, 3000); });
+  vid.pause(); vid.playbackRate = 1;
   const d = []; for (let i = 1; i < ts.length; i++){ const x = ts[i] - ts[i-1]; if (x > 1e-4) d.push(x); }
   if (d.length < 3) return 30;
   d.sort((a, b) => a - b);
-  const f = 1 / d[Math.floor(d.length * 0.25)]; // les plus petits écarts = une image (les autres sont des images sautées)
+  const f = 1 / d[Math.floor(d.length * 0.1)]; // les plus petits écarts = une image (les autres sont des images sautées)
   const STD = [24, 25, 30, 48, 50, 60, 90, 100, 120, 240, 480, 960];
   const best = STD.reduce((a, b) => Math.abs(b - f) < Math.abs(a - f) ? b : a);
   return Math.abs(best - f) / best < 0.08 ? best : Math.round(f);
